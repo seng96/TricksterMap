@@ -175,6 +175,7 @@
     <Compile Include="Scene\**\*.cs" />
     <Compile Include="SceneEditing\**\*.cs" />
     <Compile Include="NewMapDialog.cs" />
+    <Compile Include="MonsterSpawnCountDialog.cs" />
     <Compile Include="Viewport*.cs" />
     <Compile Include="IMapSceneRenderer.cs" />
     <Compile Include="CollisionGridImage.cs" />

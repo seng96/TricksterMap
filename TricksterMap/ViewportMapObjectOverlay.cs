@@ -139,6 +139,12 @@ namespace TricksterMap
             return true;
         }
 
+        public void AddSpawnPoints(PointObject[] points)
+        {
+            history.AddSpawnPoints(points);
+            selected = points[0];
+        }
+
         public bool RecordMetadataEdit(object original, object edited)
         {
             Cancel();

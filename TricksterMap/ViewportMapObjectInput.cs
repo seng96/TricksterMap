@@ -14,6 +14,7 @@ namespace TricksterMap
         internal event Action<object> ObjectEditRequested;
         internal event Action<MapObjectTool, Point> ObjectCreateRequested;
         internal event Action<MapObjectTool> ObjectToolRequested;
+        internal event Action MonsterSpawnPlacementRequested;
         private ContextMenuStrip objectMenu;
         private bool rightClickPending;
 
@@ -47,6 +48,13 @@ namespace TricksterMap
         internal void RecordMapObjectAddition(object item)
         {
             if (ObjectOverlay.RecordAddition(item)) PublishObjectChange(item);
+        }
+
+        internal void AddMonsterSpawnPoints(PointObject[] points)
+        {
+            ObjectOverlay.AddSpawnPoints(points);
+            PublishObjectChange(points[0]);
+            PositionChanged?.Invoke($"已新增 {points.Length} 個怪物生成點。可按 Ctrl+Z 整批復原。");
         }
 
         private bool RemoveMapObject(object item)
@@ -95,6 +103,9 @@ namespace TricksterMap
                 if (objectMenu.Items.Count > 0) objectMenu.Items.Add(new ToolStripSeparator());
                 objectMenu.Items.Add(MenuItem("新增點位…", () => ObjectCreateRequested?.Invoke(MapObjectTool.Point, world.Value)));
                 objectMenu.Items.Add(MenuItem("新增範圍…", () => ObjectCreateRequested?.Invoke(MapObjectTool.Range, world.Value)));
+                var spawns = MenuItem("隨機分放怪物生成點…", () => MonsterSpawnPlacementRequested?.Invoke());
+                spawns.Enabled = ValidGridStep;
+                objectMenu.Items.Add(spawns);
             }
             if (!verifying && objectMenu.Items.Count > 0) objectMenu.Show(this, pointer);
         }

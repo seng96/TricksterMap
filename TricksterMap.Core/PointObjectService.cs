@@ -54,6 +54,9 @@ namespace TricksterMap
                 return;
             }
 
+            // Zero is shared by legacy and newly generated generic monster points.
+            if (point.Type == 0x03 && point.Id == 0) return;
+
             for (var i = 0; i < map.PointObjects.Count; i++)
             {
                 if (i == currentIndex)
