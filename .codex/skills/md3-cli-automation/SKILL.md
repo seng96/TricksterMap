@@ -33,7 +33,7 @@ powershell -ExecutionPolicy Bypass -File .codex/skills/md3-cli-automation/script
   - Use for concrete `RangeObject` CRUD requests.
   - `update` and `delete` require `--index`.
 
-Read [references/cli-commands.md](references/cli-commands.md) for the exact parameter mapping and examples.
+Read [CLI commands](references/cli-commands.md) for arguments and examples. For gameplay semantics, read [MD3 點位、範圍與原生生成](references/map-object-layout.md) before choosing record types or changing a portal, NPC, or monster spawn. Match the native field order to the editor's current labels.
 
 ## Workflow
 
@@ -48,7 +48,7 @@ Read [references/cli-commands.md](references/cli-commands.md) for the exact para
 - Do not patch `.md3` bytes directly.
 - Do not invent object indexes.
 - If the request is ambiguous, ask for the missing path or index before running the command.
-- If the user asks for batch editing or high-level restructuring, explain that this first version only supports direct single-command operations.
+- For random Type 3 placement, use the first preview tab's context menu in the editor. It samples unoccupied walkable cells, skips portals, observes the native per-map capacity, and records one undo action. Use the CLI for individual records.
 - If a modification command fails because a companion `.bac`, `.til`, or `.lyr` file is missing, surface that error clearly.
 
 ### 3. Execute through the wrapper
@@ -83,3 +83,5 @@ powershell -ExecutionPolicy Bypass -File .codex/skills/md3-cli-automation/script
   - Refreshes the bundled publish output from the repo source.
 - `references/cli-commands.md`
   - Exact command shapes, required options, and common examples.
+- `references/map-object-layout.md`
+  - Native Point and Range field order, spawn and movement semantics, REA evidence, and verification steps.
