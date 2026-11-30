@@ -58,20 +58,23 @@ Notes:
 - `update` and `delete` require `--index`.
 - `update` preserves the existing opaque `Options` value, which is not exposed as a CLI parameter.
 - `PointObject` type `1` and `2` normalize the ID to `0`.
-- Duplicate IDs for the same point type are rejected.
+- Generic monster points of Type 3 can share ID 0. Other duplicate point IDs still use the existing validation. See [native Point and Range semantics](map-object-layout.md) to distinguish generic candidates from Type 6 Region points.
+- Before updating a portal with a nonzero original ID, use a format-aware path that preserves it. The current CLI normalizes Point Type 1 and 2 IDs.
 
 ## Range Commands
+
+The current Range arguments follow the legacy model. `--type` writes the first word (native ID), and `--id` writes the second (native Type). For a native NPC movement range of Type 6 with ID 9, pass `--type 9 --id 6`. See the [native layout and ID limits](map-object-layout.md) before editing.
 
 ### Add
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .codex/skills/md3-cli-automation/scripts/run-md3-cli.ps1 range add --file C:\path\to\map.md3 --type 6 --id 9 --destination 123 --x1 11 --y1 22 --x2 33 --y2 44
+powershell -ExecutionPolicy Bypass -File .codex/skills/md3-cli-automation/scripts/run-md3-cli.ps1 range add --file C:\path\to\map.md3 --type 9 --id 6 --destination 0 --x1 11 --y1 22 --x2 33 --y2 44
 ```
 
 ### Update
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .codex/skills/md3-cli-automation/scripts/run-md3-cli.ps1 range update --file C:\path\to\map.md3 --index 0 --type 5 --id 88 --destination 456 --x1 100 --y1 101 --x2 200 --y2 201
+powershell -ExecutionPolicy Bypass -File .codex/skills/md3-cli-automation/scripts/run-md3-cli.ps1 range update --file C:\path\to\map.md3 --index 0 --type 5 --id 2 --destination 0 --x1 100 --y1 101 --x2 200 --y2 201
 ```
 
 ### Delete
