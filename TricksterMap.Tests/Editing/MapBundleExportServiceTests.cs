@@ -34,6 +34,40 @@ public sealed class MapBundleExportServiceTests : IDisposable
     }
 
     [Fact]
+    public void Standalone_md3_keeps_only_md3_changes_and_references_the_original_companions()
+    {
+        var source = Create();
+        byte[] original = File.ReadAllBytes(source.Md3Path);
+        int originalSum = source.Map.MapSizeSum;
+        source.Map.TileGroupCount++;
+        source.Map.LyrDataCount++;
+        source.Map.ConfigLayers[0].Data[0] = 1;
+        source.Map.PointObjects.Add(new PointObject { Type = 4, Id = 12, X = 22, Y = 35, Options = 7 });
+        source.Map.RangeObjects.Add(new RangeObject { Type = 0, Id = 6, X1 = 2, Y1 = 4, X2 = 10, Y2 = 15 });
+        string output = Path.Combine(root, "export");
+        Directory.CreateDirectory(output);
+        string target = Path.Combine(output, "source.md3");
+        var service = new MapDocumentService();
+
+        service.ExportMd3(source, target);
+        var exported = service.Load(target).Map;
+
+        Assert.Equal(target, Assert.Single(Directory.GetFiles(output)));
+        Assert.Equal(1, exported.TileGroupCount);
+        Assert.Equal(0, exported.LyrDataCount);
+        Assert.Equal(1, exported.ConfigLayers[0].Data[0]);
+        Assert.Equal(7, Assert.Single(exported.PointObjects).Options);
+        Assert.Equal(15, Assert.Single(exported.RangeObjects).Y2);
+        Assert.Equal(originalSum + 24 + 32, exported.MapSizeSum);
+        Assert.Equal(originalSum, source.Map.MapSizeSum);
+        Assert.Equal(2, source.Map.TileGroupCount);
+        Assert.Equal(1, source.Map.LyrDataCount);
+        Assert.Throws<IOException>(() => service.ExportMd3(source, target));
+        Assert.Throws<IOException>(() => service.ExportMd3(source, source.Md3Path));
+        Assert.Equal(original, File.ReadAllBytes(source.Md3Path));
+    }
+
+    [Fact]
     public void Conflict_is_rejected_before_any_output_is_created()
     {
         var source = Create(); string target = Path.Combine(root, "newmap.md3");

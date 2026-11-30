@@ -83,6 +83,13 @@ namespace TricksterMap
             $"點位 #{map.PointObjects.IndexOf(p) + 1} · {p.GetTypeName()} · ID {p.Id}" :
             RangeMenuCaption((RangeObject)item);
 
+        public Point? WorldPositionAt(Point pointer)
+        {
+            double x = view.WorldX(pointer.X), y = view.WorldY(pointer.Y);
+            if (x < 0 || x >= map.MapSizeX + 1.0 || y < 0 || y >= map.MapSizeY + 1.0) return null;
+            return new Point(Math.Min(map.MapSizeX, (int)Math.Round(x)), Math.Min(map.MapSizeY, (int)Math.Round(y)));
+        }
+
         private string RangeMenuCaption(RangeObject r)
             => $"範圍 #{map.RangeObjects.IndexOf(r) + 1} · {r.GetTypeName()} · ID {r.Id}";
 
@@ -110,7 +117,25 @@ namespace TricksterMap
             Cancel();
             var changed = history.ChangeHistory(reverse);
             if (changed == null) return false;
-            selected = changed;
+            selected = history.Contains(changed) ? changed : null;
+            return true;
+        }
+
+        public object SelectedForRemoval =>
+            Visible(selected) && (selected is PointObject ? Tool == MapObjectTool.Point : Tool == MapObjectTool.Range)
+                ? selected : null;
+
+        public bool Remove(object item)
+        {
+            if (!history.Remove(item)) return false;
+            if (selected == item) selected = null;
+            return true;
+        }
+
+        public bool RecordAddition(object item)
+        {
+            if (!history.RecordAddition(item)) return false;
+            selected = item;
             return true;
         }
 
@@ -127,7 +152,7 @@ namespace TricksterMap
             get
             {
                 if (!Visible(selected) || !history.Contains(selected))
-                    return Tool == MapObjectTool.Point ? "左鍵拖曳可見點位。" : "左鍵拖曳範圍，或拖曳選取框角點調整大小。";
+                    return Tool == MapObjectTool.Point ? "左鍵拖曳點位，右鍵新增或編輯。" : "左鍵拖曳範圍或角點，右鍵新增或編輯。";
                 var p = Current(selected);
                 if (selected is PointObject point)
                     return $"點位 #{map.PointObjects.IndexOf(point) + 1}  {point.GetTypeName()}  ID {point.Id}  ({p.X1}, {p.Y1})";

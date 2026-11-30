@@ -11,7 +11,7 @@ namespace TricksterMap
         internal void VerifyPointAndRangeGestures()
         {
             var previousOverlay = ObjectOverlay;
-            var fixture = new MapDataInfo();
+            var fixture = new MapDataInfo { MapSizeX = 255, MapSizeY = 255 };
             var point = new PointObject { Type = 0x7e, Id = 35, MapId = 153, Options = 90, X = 80, Y = 80 };
             var range = new RangeObject { Type = 0, Id = 9, Destination = 153, Options = 92, X1 = 90, Y1 = 110, X2 = 160, Y2 = 170 };
             fixture.PointObjects.Add(point); fixture.RangeObjects.Add(range);
@@ -54,6 +54,7 @@ namespace TricksterMap
                     range.Id == 9 && range.Destination == 153 && range.Options == 92, "Range resize changed the wrong endpoint or its metadata.");
                 ObjectOverlay.ChangeHistory(true);
                 MapEditorVerification.Require(range.X2 == 180 && range.Y2 == 182, "Range resize did not undo.");
+                VerifyDeleteKey(fixture, range);
             }
             finally
             {
@@ -72,12 +73,13 @@ namespace TricksterMap
                 bounds.Contains(pointer), "Range preview did not cover its actual projected bounds.");
             Start(this, new MouseEventArgs(MouseButtons.Right, 1, pointer.X, pointer.Y, 0));
             Release(this, new MouseEventArgs(MouseButtons.Right, 1, pointer.X, pointer.Y, 0));
-            MapEditorVerification.Require(objectMenu.Items.Count == 2 && objectMenu.Items[0].Text.Contains("點位") &&
-                objectMenu.Items[1].Text.Contains("範圍"), "Overlapping point and range did not get independent edit actions.");
+            MapEditorVerification.Require(objectMenu.Items[0].Text.StartsWith("編輯 點位") &&
+                objectMenu.Items[1].Text.StartsWith("移除 點位") && objectMenu.Items[2].Text.StartsWith("編輯 範圍") &&
+                objectMenu.Items[3].Text.StartsWith("移除 範圍"), "Overlapping objects did not get independent actions.");
             object picked = null;
             Action<object> capture = item => picked = item;
             ObjectEditRequested += capture;
-            try { objectMenu.Items[1].PerformClick(); }
+            try { objectMenu.Items[2].PerformClick(); }
             finally { ObjectEditRequested -= capture; }
             MapEditorVerification.Require(picked == range, "Right-click action targeted the wrong map record.");
             var after = new RangeObject { Type = 0x06, Id = 12, Destination = range.Destination,
@@ -88,7 +90,74 @@ namespace TricksterMap
                 ObjectOverlay.ChangeHistory(false) && fixture.RangeObjects[0] == after &&
                 ObjectOverlay.ChangeHistory(true) && fixture.RangeObjects[0] == range,
                 "Right-click field edits did not undo or redo as a unit.");
+            objectMenu.Items[3].PerformClick();
+            MapEditorVerification.Require(fixture.RangeObjects.Count == 0 && ObjectOverlay.ChangeHistory(true) &&
+                fixture.RangeObjects.Single() == range, "Context removal did not restore the original range.");
+            VerifyContextCreation(fixture);
             ObjectOverlay.ShowPoints = ObjectOverlay.ShowRanges = false;
+        }
+
+        private void VerifyContextCreation(MapDataInfo fixture)
+        {
+            ShowMapObjectMenu(new Point(80, 80));
+            var original = fixture.PointObjects.ToArray();
+            var point = new PointObject { Type = 4, Id = 99 };
+            Action<MapObjectTool, Point> create = (tool, location) =>
+            {
+                MapEditorVerification.Require(tool == MapObjectTool.Point && location == new Point(40, 40),
+                    "Context creation did not use the zoomed map coordinates.");
+                point.X = location.X; point.Y = location.Y;
+                new PointObjectService().Add(fixture, point);
+                RecordMapObjectAddition(point);
+            };
+            ObjectCreateRequested += create;
+            try { objectMenu.Items.Cast<ToolStripItem>().Single(item => item.Text == "新增點位…").PerformClick(); }
+            finally { ObjectCreateRequested -= create; }
+            MapEditorVerification.Require(fixture.PointObjects.Last() == point && ObjectOverlay.ChangeHistory(true) &&
+                fixture.PointObjects.SequenceEqual(original) && ObjectOverlay.ChangeHistory(false) &&
+                fixture.PointObjects.Last() == point && ObjectOverlay.ChangeHistory(true),
+                "Context creation did not undo and redo.");
+
+            var range = new RangeObject { Type = 0, Id = 99 };
+            Action<MapObjectTool, Point> createRange = (tool, location) =>
+            {
+                MapEditorVerification.Require(tool == MapObjectTool.Range && location == new Point(40, 40),
+                    "Range creation targeted the wrong tool or map position.");
+                new RangeObjectService().Add(fixture, range);
+                RecordMapObjectAddition(range);
+            };
+            ObjectCreateRequested += createRange;
+            try { objectMenu.Items.Cast<ToolStripItem>().Single(item => item.Text == "新增範圍…").PerformClick(); }
+            finally { ObjectCreateRequested -= createRange; }
+            MapEditorVerification.Require(fixture.RangeObjects.Last() == range && ObjectOverlay.ChangeHistory(true) &&
+                !fixture.RangeObjects.Contains(range) && ObjectOverlay.ChangeHistory(false) &&
+                fixture.RangeObjects.Last() == range && ObjectOverlay.ChangeHistory(true),
+                "Range creation did not undo and redo.");
+
+            ShowMapObjectMenu(new Point(0, 0));
+            MapEditorVerification.Require(objectMenu.Items.Count == 0, "Context creation appeared outside the map.");
+        }
+
+        private void VerifyDeleteKey(MapDataInfo fixture, RangeObject range)
+        {
+            ObjectOverlay.ShowRanges = false;
+            OnKeyDown(new KeyEventArgs(Keys.Delete));
+            MapEditorVerification.Require(fixture.RangeObjects.Contains(range), "Delete removed a hidden range.");
+            ObjectOverlay.ShowRanges = true;
+            var key = new KeyEventArgs(Keys.Delete);
+            OnKeyDown(key);
+            MapEditorVerification.Require(key.SuppressKeyPress && !fixture.RangeObjects.Contains(range) &&
+                ObjectOverlay.ChangeHistory(true) && fixture.RangeObjects.Single() == range &&
+                range.Options == 92 && ObjectOverlay.ChangeHistory(false) && fixture.RangeObjects.Count == 0,
+                "Delete did not remove, undo, and redo the selected range.");
+
+            ObjectOverlay.Tool = MapObjectTool.Point;
+            var point = fixture.PointObjects[0];
+            ObjectOverlay.Begin(new Point(170, 158));
+            ObjectOverlay.Cancel();
+            OnKeyDown(new KeyEventArgs(Keys.Delete));
+            MapEditorVerification.Require(!fixture.PointObjects.Contains(point) && ObjectOverlay.ChangeHistory(true) &&
+                fixture.PointObjects[0] == point, "Delete did not restore the point at its original index.");
         }
 
         private void VerifyHoverDetails()

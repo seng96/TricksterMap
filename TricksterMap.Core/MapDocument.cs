@@ -8,11 +8,15 @@ namespace TricksterMap
         {
             Md3Path = md3Path;
             Map = map;
+            OriginalLyrDataCount = map.LyrDataCount;
+            OriginalTileGroupCount = map.TileGroupCount;
         }
 
         public string Md3Path { get; }
 
         public MapDataInfo Map { get; }
+        internal int OriginalLyrDataCount { get; }
+        internal int OriginalTileGroupCount { get; }
 
         public string BacPath => System.IO.Path.ChangeExtension(Md3Path, ".bac");
 

@@ -87,6 +87,10 @@ namespace TricksterMap
             var createMap = new ToolStripMenuItem("新建空白地圖（使用目前素材）…");
             createMap.Click += CreateBlankMap;
             fileMenu.DropDownItems.Insert(0, createMap);
+            var saveMd3 = new ToolStripMenuItem("另存 MD3…") { Enabled = false };
+            saveMd3.Click += SaveMd3;
+            fileMenu.DropDownItems.Insert(fileMenu.DropDownItems.IndexOf(saveAsToolStripMenuItem) + 1, saveMd3);
+            fileMenu.DropDownOpening += (s, e) => saveMd3.Enabled = document != null;
             var resourceArchive = new ToolStripMenuItem("匯出完整遊戲資源包 ZIP…");
             resourceArchive.Click += (s, e) => ExportResourceArchive(); fileMenu.DropDownItems.Add(resourceArchive);
             AttachScenePngExport();
@@ -125,7 +129,7 @@ namespace TricksterMap
             bool sceneChanged = sceneLoader.Current != null && savedSceneFingerprint != null &&
                 savedSceneFingerprint != MapEditFingerprint.ComputeScene(sceneLoader.Current.Scene);
             if (savedFingerprint == MapEditFingerprint.Compute(document.Map) && !sceneChanged) return true;
-            return MessageBox.Show(this, "Discard unsaved map edits? Use Save As to export a new bundle.",
+            return MessageBox.Show(this, "Discard unsaved map edits?",
                 "Unsaved map", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes;
         }
 
@@ -191,6 +195,30 @@ namespace TricksterMap
             { e.Cancel = true; return; }
             base.OnFormClosing(e);
             if (!e.Cancel && !changedLanguage && e.CloseReason != CloseReason.WindowsShutDown) Application.Exit();
+        }
+
+        private void SaveMd3(object sender, EventArgs e)
+        {
+            if (document == null) return;
+            using (var dialog = new SaveFileDialog
+            {
+                Filter = "MD3 地圖|*.md3",
+                FileName = Path.GetFileNameWithoutExtension(document.Md3Path) + "_edited.md3",
+                DefaultExt = "md3",
+                OverwritePrompt = false
+            })
+            {
+                if (dialog.ShowDialog(this) != DialogResult.OK) return;
+                try
+                {
+                    foreach (var editor in collisionEditors) editor.Canvas.EndInteraction();
+                    new MapDocumentService().ExportMd3(document, dialog.FileName);
+                    savedFingerprint = MapEditFingerprint.Compute(document.Map);
+                    foreach (var editor in collisionEditors) editor.MarkSaved();
+                    MessageBox.Show(this, dialog.FileName, "已另存 MD3", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                }
+                catch (Exception ex) { MessageBox.Show(this, ex.Message, "另存 MD3 失敗", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+            }
         }
 
         private void saveAsToolStripMenuItem_Click(object sender, EventArgs e)

@@ -25,6 +25,7 @@ namespace TricksterMap
         public event EventHandler Edited;
         internal event EventHandler MapObjectsEdited;
         internal event Action<object> MapObjectEditRequested;
+        internal event Action<MapObjectTool, Point> MapObjectCreateRequested;
         internal CollisionCanvas Canvas => canvas;
         public bool DetailedPreview
         {
@@ -67,6 +68,7 @@ namespace TricksterMap
             };
             canvas.ObjectPositionsChanged += (s, e) => { RefreshState(); MapObjectsEdited?.Invoke(this, EventArgs.Empty); };
             canvas.ObjectEditRequested += item => MapObjectEditRequested?.Invoke(item);
+            canvas.ObjectCreateRequested += (tool, location) => MapObjectCreateRequested?.Invoke(tool, location);
             canvas.ViewChanged += (s, e) => zoomValue.Text = (canvas.View.Zoom * 100).ToString("0.#") + "%";
             KeyPreview = true; KeyDown += HandleKeys;
             KeyUp += (s, e) => { if (e.KeyCode == Keys.Space) { canvas.SpacePanning = false; canvas.EndInteraction(); e.Handled = true; } };
@@ -100,6 +102,12 @@ namespace TricksterMap
             points.CheckedChanged += (s, e) => SetMapObjectVisibility(points.Checked, ranges.Checked);
             ranges.CheckedChanged += (s, e) => SetMapObjectVisibility(points.Checked, ranges.Checked);
             edit.SelectedIndex = 0;
+            canvas.ObjectToolRequested += tool =>
+            {
+                edit.SelectedIndex = (int)tool;
+                if (tool == MapObjectTool.Point) points.Checked = true;
+                else ranges.Checked = true;
+            };
             edit.SelectedIndexChanged += (s, e) =>
             {
                 canvas.EndInteraction();

@@ -94,6 +94,23 @@ namespace TricksterMap
                 EditAt(pointList.SelectedIndices[0], this);
         }
 
+        internal RangeObject CreateAt(Point location, IWin32Window owner)
+        {
+            using (var form = new CreateRangeObject { Map = Map, RangeListForm = this })
+            {
+                const int extent = 32;
+                int x = Math.Min(location.X, Math.Max(0, Map.MapSizeX - extent));
+                int y = Math.Min(location.Y, Math.Max(0, Map.MapSizeY - extent));
+                form.txtId.Text = "0";
+                form.txtMapId.Text = "0";
+                form.txtX1.Text = x.ToString();
+                form.txtY1.Text = y.ToString();
+                form.txtX2.Text = ((int)Math.Min(Map.MapSizeX, (long)x + extent)).ToString();
+                form.txtY2.Text = ((int)Math.Min(Map.MapSizeY, (long)y + extent)).ToString();
+                return form.ShowDialog(owner) == DialogResult.OK ? Map.RangeObjects.Last() : null;
+            }
+        }
+
         internal bool EditAt(int index, IWin32Window owner)
         {
             if (index < 0 || index >= Map.RangeObjects.Count) return false;
