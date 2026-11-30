@@ -51,7 +51,8 @@ namespace TricksterMap
                     var layer = form.Edits.Layer;
                     var original = (byte[])layer.Data.Clone();
                     form.VerifyViewportInteraction();
-                    form.Canvas.VerifyPointAndRangeGestures();
+                    using (var fixtureCanvas = new CollisionCanvas(form.Edits))
+                        fixtureCanvas.VerifyPointAndRangeGestures();
                     double zoom = form.Canvas.View.Zoom, ox = form.Canvas.View.OriginX, oy = form.Canvas.View.OriginY;
                     form.DetailedPreview = false; form.DetailedPreview = true;
                     Require(zoom == form.Canvas.View.Zoom && ox == form.Canvas.View.OriginX && oy == form.Canvas.View.OriginY,

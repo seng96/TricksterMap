@@ -2,6 +2,7 @@ using System;
 using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;
+using TricksterMap.Data;
 
 namespace TricksterMap
 {
@@ -11,6 +12,8 @@ namespace TricksterMap
         internal bool EditingMapObjects => ObjectOverlay != null && ObjectOverlay.Tool != MapObjectTool.Collision;
         internal event EventHandler ObjectPositionsChanged;
         internal event Action<object> ObjectEditRequested;
+        internal event Action<MapObjectTool, Point> ObjectCreateRequested;
+        internal event Action<MapObjectTool> ObjectToolRequested;
         private ContextMenuStrip objectMenu;
         private bool rightClickPending;
 
@@ -28,6 +31,38 @@ namespace TricksterMap
                 ObjectPositionsChanged?.Invoke(this, EventArgs.Empty);
                 Invalidate();
             }
+        }
+
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            if (e.KeyData == Keys.Delete && !panning && ObjectOverlay?.Dragging == false &&
+                RemoveMapObject(ObjectOverlay.SelectedForRemoval))
+            {
+                e.SuppressKeyPress = true;
+                return;
+            }
+            base.OnKeyDown(e);
+        }
+
+        internal void RecordMapObjectAddition(object item)
+        {
+            if (ObjectOverlay.RecordAddition(item)) PublishObjectChange(item);
+        }
+
+        private bool RemoveMapObject(object item)
+        {
+            if (!ObjectOverlay.Remove(item)) return false;
+            Finish();
+            PublishObjectChange(item);
+            return true;
+        }
+
+        private void PublishObjectChange(object item)
+        {
+            ObjectToolRequested?.Invoke(item is PointObject ? MapObjectTool.Point : MapObjectTool.Range);
+            ShowMapObjectStatus();
+            ObjectPositionsChanged?.Invoke(this, EventArgs.Empty);
+            Invalidate();
         }
 
         private void Release(object sender, MouseEventArgs e)
@@ -54,6 +89,13 @@ namespace TricksterMap
             objectMenu.Items.Clear();
             AddObjectMenuGroup("點位", ObjectOverlay.PointsAt(pointer).Reverse().Cast<object>().ToArray());
             AddObjectMenuGroup("範圍", ObjectOverlay.RangesAt(pointer).Reverse().Cast<object>().ToArray());
+            var world = ObjectOverlay.WorldPositionAt(pointer);
+            if (world.HasValue)
+            {
+                if (objectMenu.Items.Count > 0) objectMenu.Items.Add(new ToolStripSeparator());
+                objectMenu.Items.Add(MenuItem("新增點位…", () => ObjectCreateRequested?.Invoke(MapObjectTool.Point, world.Value)));
+                objectMenu.Items.Add(MenuItem("新增範圍…", () => ObjectCreateRequested?.Invoke(MapObjectTool.Range, world.Value)));
+            }
             if (!verifying && objectMenu.Items.Count > 0) objectMenu.Show(this, pointer);
         }
 
@@ -62,19 +104,27 @@ namespace TricksterMap
             if (targets.Length == 0) return;
             if (targets.Length == 1)
             {
-                objectMenu.Items.Add(EditMenuItem(targets[0], "編輯 " + ObjectOverlay.MenuCaption(targets[0]) + "…"));
+                var target = targets[0];
+                string caption = ObjectOverlay.MenuCaption(target);
+                objectMenu.Items.Add(MenuItem("編輯 " + caption + "…", () => ObjectEditRequested?.Invoke(target)));
+                objectMenu.Items.Add(MenuItem("移除 " + caption, () => RemoveMapObject(target)));
                 return;
             }
-            var group = new ToolStripMenuItem($"編輯{name}（{targets.Length}）");
+            var group = new ToolStripMenuItem($"{name}（{targets.Length} 筆重疊）");
             foreach (var item in targets)
-                group.DropDownItems.Add(EditMenuItem(item, ObjectOverlay.MenuCaption(item) + "…"));
+            {
+                var target = new ToolStripMenuItem(ObjectOverlay.MenuCaption(item));
+                target.DropDownItems.Add(MenuItem("編輯…", () => ObjectEditRequested?.Invoke(item)));
+                target.DropDownItems.Add(MenuItem("移除", () => RemoveMapObject(item)));
+                group.DropDownItems.Add(target);
+            }
             objectMenu.Items.Add(group);
         }
 
-        private ToolStripMenuItem EditMenuItem(object target, string title)
+        private ToolStripMenuItem MenuItem(string title, Action action)
         {
             var item = new ToolStripMenuItem(title);
-            item.Click += (s, e) => { objectMenu.Close(); ObjectEditRequested?.Invoke(target); };
+            item.Click += (s, e) => { objectMenu.Close(); action(); };
             return item;
         }
     }

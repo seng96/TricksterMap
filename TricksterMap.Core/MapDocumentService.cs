@@ -50,6 +50,20 @@ namespace TricksterMap
             MapSaveHelper.Save(document.Md3Path, document.Map);
         }
 
+        public void ExportMd3(MapDocument document, string destination)
+        {
+            if (document == null) throw new ArgumentNullException(nameof(document));
+            string target = Path.GetFullPath(destination);
+            if (!string.Equals(Path.GetExtension(target), ".md3", StringComparison.OrdinalIgnoreCase))
+                throw new ArgumentException("Destination must end in .md3.", nameof(destination));
+            if (File.Exists(target) || Directory.Exists(target))
+                throw new IOException("Export will not overwrite: " + target);
+
+            // A standalone MD3 still describes the original companion files.
+            byte[] bytes = MapSerializer.Serialize(document.Map, document.OriginalLyrDataCount, document.OriginalTileGroupCount);
+            MapSaveHelper.Write(target, bytes, overwrite: false);
+        }
+
         private static void EnsureCompanionFileExists(string path)
         {
             if (!File.Exists(path))

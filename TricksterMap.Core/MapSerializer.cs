@@ -7,6 +7,9 @@ namespace TricksterMap
     internal static class MapSerializer
     {
         internal static byte[] Serialize(MapDataInfo map)
+            => Serialize(map, null, null);
+
+        internal static byte[] Serialize(MapDataInfo map, int? layerCount, int? tileGroupCount)
         {
             if (map == null) throw new ArgumentNullException(nameof(map));
             if (map.Version < 301 || map.Version > 303)
@@ -25,7 +28,8 @@ namespace TricksterMap
                 writer.Write(new byte[] { 77, 68, 78, 95 });
                 int[] header = { map.Version, map.TileBpp, map.Param3, map.Param4, (int)sum,
                     map.Param6, map.Param7, map.MapSizeX, map.MapSizeY, map.TileSizeX, map.TileSizeY,
-                    map.TileCountX, map.TileCountY, map.Param14, map.LyrDataCount, map.TileGroupCount,
+                    map.TileCountX, map.TileCountY, map.Param14, layerCount ?? map.LyrDataCount,
+                    tileGroupCount ?? map.TileGroupCount,
                     map.ConfigLayers.Count, map.RangeObjects.Count, map.PointObjects.Count,
                     map.EffectObjects.Count, map.Param21, map.Param22, map.Param23 };
                 foreach (int value in header) writer.Write(value);

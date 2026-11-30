@@ -100,6 +100,18 @@ namespace TricksterMap
                 EditAt(pointList.SelectedIndices[0], this);
         }
 
+        internal PointObject CreateAt(Point location, IWin32Window owner)
+        {
+            using (var form = new CreatePointObject { Map = Map, PointListForm = this })
+            {
+                form.txtId.Text = "0";
+                form.txtMapId.Text = "0";
+                form.txtX.Text = location.X.ToString();
+                form.txtY.Text = location.Y.ToString();
+                return form.ShowDialog(owner) == DialogResult.OK ? Map.PointObjects.Last() : null;
+            }
+        }
+
         internal bool EditAt(int index, IWin32Window owner)
         {
             if (index < 0 || index >= Map.PointObjects.Count) return false;

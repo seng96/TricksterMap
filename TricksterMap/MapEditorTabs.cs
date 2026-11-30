@@ -47,6 +47,13 @@ namespace TricksterMap
                             viewport.RecordMapObjectDialogEdit(range, map.RangeObjects[index]);
                     }
                 };
+                viewport.MapObjectCreateRequested += (tool, location) =>
+                {
+                    object added = tool == MapObjectTool.Point
+                        ? (object)points.CreateAt(location, tabs.FindForm())
+                        : ranges.CreateAt(location, tabs.FindForm());
+                    if (added != null) viewport.Canvas.RecordMapObjectAddition(added);
+                };
             }
             return editors;
         }
