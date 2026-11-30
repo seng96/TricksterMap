@@ -48,6 +48,7 @@ namespace TricksterMap
             public object BeforeItem, AfterItem;
             public MapObjectPosition Before, After;
             public int Index, MatchingPointCount;
+            public PointObject[] SpawnPoints;
         }
         public ViewportMapObjectPositions(MapDataInfo map) { this.map = map; }
         public bool Contains(object item) => item is PointObject point ? map.PointObjects.Contains(point) :
@@ -60,6 +61,14 @@ namespace TricksterMap
             undo.Push(new Edit { AfterItem = item, After = Read(item), Index = Rows(item).IndexOf(item) });
             redo.Clear();
             return true;
+        }
+
+        public void AddSpawnPoints(PointObject[] points)
+        {
+            int index = map.PointObjects.Count;
+            map.PointObjects.AddRange(points);
+            undo.Push(new Edit { Index = index, SpawnPoints = points });
+            redo.Clear();
         }
 
         public bool Remove(object item)
@@ -128,14 +137,23 @@ namespace TricksterMap
             while (history.Count > 0)
             {
                 var entry = history.Peek();
-                object item = reverse ? entry.AfterItem : entry.BeforeItem;
-                if (item == null)
+                if (entry.SpawnPoints != null)
                 {
-                    object restored = reverse ? entry.BeforeItem : entry.AfterItem;
-                    if (!Contains(restored) && entry.Index <= Rows(restored).Count &&
-                        CountMatchingPoints(restored) <= entry.MatchingPointCount) return true;
+                    if (reverse ? FindSpawnBatch(entry) >= 0 :
+                        entry.Index <= map.PointObjects.Count && !entry.SpawnPoints.Intersect(map.PointObjects).Any())
+                        return true;
                 }
-                else if (Contains(item) && Read(item).Equals(reverse ? entry.After : entry.Before)) return true;
+                else
+                {
+                    object item = reverse ? entry.AfterItem : entry.BeforeItem;
+                    if (item == null)
+                    {
+                        object restored = reverse ? entry.BeforeItem : entry.AfterItem;
+                        if (!Contains(restored) && entry.Index <= Rows(restored).Count &&
+                            CountMatchingPoints(restored) <= entry.MatchingPointCount) return true;
+                    }
+                    else if (Contains(item) && Read(item).Equals(reverse ? entry.After : entry.Before)) return true;
+                }
                 history.Pop();
             }
             return false;
@@ -145,8 +163,19 @@ namespace TricksterMap
 
         private int CountMatchingPoints(object item)
         {
-            if (!(item is PointObject point) || point.Type == 0x01 || point.Type == 0x02) return 0;
+            if (!(item is PointObject point) || point.Type == 0x01 || point.Type == 0x02 ||
+                (point.Type == 0x03 && point.Id == 0)) return 0;
             return map.PointObjects.Count(p => p.Type == point.Type && p.Id == point.Id);
+        }
+
+        private int FindSpawnBatch(Edit edit)
+        {
+            var rows = map.PointObjects;
+            int index = rows.IndexOf(edit.SpawnPoints[0]);
+            if (index < 0 || edit.SpawnPoints.Length > rows.Count - index) return -1;
+            for (int i = 0; i < edit.SpawnPoints.Length; i++)
+                if (rows[index + i] != edit.SpawnPoints[i]) return -1;
+            return index;
         }
 
         public object ChangeHistory(bool reverse)
@@ -154,6 +183,17 @@ namespace TricksterMap
             var source = reverse ? undo : redo;
             if (!HasEdit(source, reverse)) return null;
             var edit = source.Pop();
+            (reverse ? redo : undo).Push(edit);
+            if (edit.SpawnPoints != null)
+            {
+                if (reverse)
+                {
+                    edit.Index = FindSpawnBatch(edit);
+                    map.PointObjects.RemoveRange(edit.Index, edit.SpawnPoints.Length);
+                }
+                else map.PointObjects.InsertRange(edit.Index, edit.SpawnPoints);
+                return edit.SpawnPoints[0];
+            }
             object current = reverse ? edit.AfterItem : edit.BeforeItem;
             object replacement = reverse ? edit.BeforeItem : edit.AfterItem;
             var position = reverse ? edit.Before : edit.After;
@@ -169,7 +209,6 @@ namespace TricksterMap
                 if (current != replacement) Replace(current, replacement);
                 Write(replacement, position);
             }
-            (reverse ? redo : undo).Push(edit);
             return replacement ?? current;
         }
     }

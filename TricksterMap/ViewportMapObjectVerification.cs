@@ -55,6 +55,7 @@ namespace TricksterMap
                 ObjectOverlay.ChangeHistory(true);
                 MapEditorVerification.Require(range.X2 == 180 && range.Y2 == 182, "Range resize did not undo.");
                 VerifyDeleteKey(fixture, range);
+                VerifyMonsterSpawnPlacement(fixture);
             }
             finally
             {
@@ -158,6 +159,28 @@ namespace TricksterMap
             OnKeyDown(new KeyEventArgs(Keys.Delete));
             MapEditorVerification.Require(!fixture.PointObjects.Contains(point) && ObjectOverlay.ChangeHistory(true) &&
                 fixture.PointObjects[0] == point, "Delete did not restore the point at its original index.");
+        }
+
+        private void VerifyMonsterSpawnPlacement(MapDataInfo fixture)
+        {
+            var layer = new ConfigLayer { Type = 1, X = 4, Y = 1, BppX = 16, BppY = 16, Data = new byte[] { 0, 1, 0, 0 } };
+            fixture.ConfigLayers.Add(layer);
+            var original = fixture.PointObjects.ToArray();
+            ShowMapObjectMenu(new Point(80, 80));
+            var item = objectMenu.Items.Cast<ToolStripItem>().Single(entry => entry.Text == "隨機分放怪物生成點…");
+            PointObject[] added = null;
+            Action generate = () =>
+            {
+                added = new MonsterSpawnPointPlacement(fixture, layer).Sample(2, new Random(17));
+                AddMonsterSpawnPoints(added);
+            };
+            MonsterSpawnPlacementRequested += generate;
+            try { item.PerformClick(); }
+            finally { MonsterSpawnPlacementRequested -= generate; }
+            MapEditorVerification.Require(added != null && fixture.PointObjects.SequenceEqual(original.Concat(added)) &&
+                ObjectOverlay.ChangeHistory(true) && fixture.PointObjects.SequenceEqual(original) &&
+                ObjectOverlay.ChangeHistory(false) && fixture.PointObjects.SequenceEqual(original.Concat(added)),
+                "Random monster spawning did not run from the context menu or undo and redo as one batch.");
         }
 
         private void VerifyHoverDetails()

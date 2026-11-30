@@ -69,6 +69,7 @@ namespace TricksterMap
             canvas.ObjectPositionsChanged += (s, e) => { RefreshState(); MapObjectsEdited?.Invoke(this, EventArgs.Empty); };
             canvas.ObjectEditRequested += item => MapObjectEditRequested?.Invoke(item);
             canvas.ObjectCreateRequested += (tool, location) => MapObjectCreateRequested?.Invoke(tool, location);
+            canvas.MonsterSpawnPlacementRequested += PlaceMonsterSpawnPoints;
             canvas.ViewChanged += (s, e) => zoomValue.Text = (canvas.View.Zoom * 100).ToString("0.#") + "%";
             KeyPreview = true; KeyDown += HandleKeys;
             KeyUp += (s, e) => { if (e.KeyCode == Keys.Space) { canvas.SpacePanning = false; canvas.EndInteraction(); e.Handled = true; } };
@@ -76,6 +77,27 @@ namespace TricksterMap
             mode.SelectedIndex = layer.BppX > 0 && layer.BppY > 0 ? 1 : 0;
             mode.Enabled = canvas.ValidGridStep;
             RefreshState(); RefreshSceneStatus();
+        }
+
+        private void PlaceMonsterSpawnPoints()
+        {
+            canvas.EndInteraction();
+            var placement = new MonsterSpawnPointPlacement(mapObjects, Edits.Layer);
+            if (placement.AvailableCells == 0)
+            {
+                MessageBox.Show(this, "目前沒有未放置點位的可行走格。", "隨機分放怪物生成點",
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            if (placement.MaximumCount == 0)
+            {
+                MessageBox.Show(this, $"目前地圖已達 {MonsterSpawnPointPlacement.MonsterPointLimit:N0} 個怪物生成點的讀取上限。",
+                    "隨機分放怪物生成點", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            using (var dialog = new MonsterSpawnCountDialog(placement.AvailableCells, placement.MaximumCount))
+                if (dialog.ShowDialog(this) == DialogResult.OK)
+                    canvas.AddMonsterSpawnPoints(placement.Sample(dialog.Count, new Random()));
         }
 
         private ToolStrip BuildBrushToolbar()
